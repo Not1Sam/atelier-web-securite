@@ -1,0 +1,44 @@
+# Pipeline CI/CD gratuit (GitHub Actions)
+# Se lance automatiquement à chaque push ou PR sur main
+name: CI/CD Sécurité (React + Netlify)
+
+on:
+  push:
+    branches: ["main"]
+  pull_request:
+    branches: ["main"]
+
+permissions:
+  contents: read
+
+jobs:
+  build-and-check:
+    name: Vérif secrets, build & audit
+    runs-on: ubuntu-latest
+
+    steps:
+      - name: Récupérer le code
+        uses: actions/checkout@v4
+
+      - name: Vérifier qu'aucun fichier .env n'est commité
+        run: |
+          if find . -maxdepth 3 -name ".env" -not -path "./.git/*" | grep -q .; then
+            echo "ERREUR : un fichier .env est présent dans Git !"
+            exit 1
+          fi
+          echo "OK : aucun fichier .env détecté."
+
+      - name: Installer Node.js
+        uses: actions/setup-node@v4
+        with:
+          node-version: "22"
+          cache: "npm"
+
+      - name: Installer les dépendances
+        run: npm ci
+
+      - name: Audit de sécurité des paquets
+        run: npm audit --audit-level=high
+
+      - name: Build de production
+        run: npm run build
